@@ -1,0 +1,20 @@
+model_root = ".cache/models"
+host = "0.0.0.0"
+port = 8000
+web_port = 5173
+web_tls_enabled = true
+web_tls_port = 5174
+separation_device = "mps"
+sample_rate = 16000
+preview_seconds = 2.0
+silence_seconds = 0.6
+max_segment_seconds = 15.0
+max_backlog_seconds = 30.0
+max_speakers = 4
+max_overlap_speakers = 2
+separation_window_seconds = 4.0
+separation_hop_seconds = 2.0
+speaker_similarity_threshold = 0.65
+speaker_similarity_margin = 0.1
+
+broadcast_public_url = ""

@@ -1,0 +1,19 @@
+[asr]
+repo = "mlx-community/Qwen3-ASR-1.7B-bf16"
+revision = "e1f6c266914abc5a46e8756e02580f834a6cf8a7"
+required = ["config.json", "model.safetensors", "preprocessor_config.json", "tokenizer_config.json", "vocab.json", "merges.txt"]
+
+[diarization]
+repo = "mlx-community/diar_streaming_sortformer_4spk-v2.1-fp32"
+revision = "8541fc3db304f350b544bbcab1cfae4f3eeb2356"
+required = ["config.json", "model.safetensors"]
+
+[separation]
+repo = "alibabasglab/MossFormer2_SS_16K"
+revision = "407cb030cd66340918ebb6c8cc63b18f8592cdbe"
+required = ["last_best_checkpoint", "last_best_checkpoint.pt"]
+
+[embedding]
+repo = "speechbrain/spkrec-ecapa-voxceleb"
+revision = "0f99f2d0ebe89ac095bcc5903c4dd8f72b367286"
+required = ["hyperparams.yaml", "embedding_model.ckpt", "mean_var_norm_emb.ckpt", "classifier.ckpt", "label_encoder.txt"]

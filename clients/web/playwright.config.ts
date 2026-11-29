@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({testDir:'./tests/browser',timeout:30000,workers:1,reporter:'list',outputDir:'../../.cache/browser-results',use:{channel:'chromium',baseURL:process.env.QWEN_ASR_TEST_BASE_URL||'http://127.0.0.1:5173',permissions:['microphone'],launchOptions:{args:['--disable-gpu','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',...(process.env.QWEN_ASR_TEST_AUDIO?[`--use-file-for-fake-audio-capture=${process.env.QWEN_ASR_TEST_AUDIO}`]:[])]},trace:'off',video:'off'}});

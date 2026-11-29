@@ -1,0 +1,35 @@
+/.venv/
+/.cache/
+/runtime/*
+!/runtime/.gitkeep
+/config/local.toml
+/clients/web/node_modules/
+/clients/web/dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+
+# Local credentials and environment overrides
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Model weights and generated audio must stay outside version control
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.bin
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.opus
+*.log
