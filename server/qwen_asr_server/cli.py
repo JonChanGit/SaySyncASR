@@ -42,7 +42,7 @@ def main():
         from .app import create_app
         import uvicorn
         config=settings()
-        uvicorn.run(create_app(),host=config["host"],port=config["port"],access_log=False,
+        uvicorn.run(create_app(),proxy_headers=False,host=config["host"],port=config["port"],access_log=False,
                     log_level="warning",ws_max_size=65536,timeout_graceful_shutdown=5)
     elif args.command in ("start","stop","status"):
         from . import processes

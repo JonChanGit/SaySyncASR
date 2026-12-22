@@ -1,7 +1,7 @@
 import QRCode from 'qrcode';
 import type {Phase,TextEvent} from './api';
 
-interface Status{active:boolean;broadcast_id:string|null;state:string;viewers:number;configuration_error?:string|null;}
+interface Status{locked?:boolean;active:boolean;broadcast_id:string|null;state:string;viewers:number;configuration_error?:string|null;}
 interface Callbacks{
   phase:()=>Phase;
   changed:()=>void;
@@ -40,6 +40,7 @@ export class BroadcastUI{
   private media=matchMedia('(max-width:900px)');
   private node<T extends HTMLElement=HTMLElement>(id:string){return document.getElementById(id)! as T;}
 
+  get locked(){return !!this.status?.locked;}
   get pending(){return this.starting;}
   get owns(){return this.owner!==null;}
   get viewerMode(){return this.watchId!==null||this.requested!==null;}
@@ -58,7 +59,7 @@ export class BroadcastUI{
   constructor(private callbacks:Callbacks){
     if(this.requested!==null&&!/^[A-Za-z0-9_-]{16,128}$/.test(this.requested)){this.ended=true;this.message='广播链接无效，请重新扫码。';}
     const panel=document.createElement('section');panel.className='broadcast-panel';
-    panel.innerHTML=`<h2>字幕广播</h2><p id="broadcast-owner-state">开启后，局域网设备可观看字幕。</p><button id="broadcast-start" class="broadcast-button">开启字幕广播</button><div id="broadcast-sharing" hidden><p id="broadcast-count">0 人观看</p><canvas id="broadcast-qr" role="img" aria-label="当前广播观看二维码"></canvas><a id="broadcast-link" target="_blank" rel="noopener"></a><div class="broadcast-actions"><button id="broadcast-enlarge">放大二维码</button><button id="broadcast-copy">复制链接</button></div><button id="broadcast-end" class="broadcast-button">结束广播</button></div><p id="broadcast-owner-message" role="status"></p>`;
+    panel.innerHTML=`<h2>字幕广播</h2><p id="broadcast-owner-state">开启后，局域网设备可观看字幕。</p><button id="broadcast-start" class="broadcast-button">开启字幕广播</button><div id="broadcast-sharing" hidden><p id="broadcast-count">0 人观看</p><details id="sharing-tools" open><summary>观看二维码及链接</summary><canvas id="broadcast-qr" role="img" aria-label="当前广播观看二维码"></canvas><a id="broadcast-link" target="_blank" rel="noopener"></a><div class="broadcast-actions"><button id="broadcast-enlarge">放大二维码</button><button id="broadcast-copy">复制链接</button></div></details><button id="broadcast-end" class="broadcast-button">结束广播</button></div><p id="broadcast-owner-message" role="status"></p>`;
     document.querySelector('.capture-card')!.after(panel);
     const banner=document.createElement('section');banner.className='broadcast-discovery';banner.id='broadcast-discovery';banner.hidden=true;
     banner.innerHTML='<div><strong>发现实时字幕广播</strong><p id="broadcast-invitation">加入后仅接收接下来的字幕。</p></div><div class="broadcast-actions"><button id="broadcast-join">查看广播</button><button id="broadcast-dismiss">暂不查看</button></div>';
@@ -166,7 +167,7 @@ export class BroadcastUI{
       let e;try{e=JSON.parse(message.data);}catch{ws.close();return;}
       if(heartbeat(e))return;
       if(e.type==='broadcast_created'){
-        this.owner={id:e.broadcast_id,secret:e.publisher_token,url:e.watch_url};this.starting=false;this.ownerMessage='';
+        this.node<HTMLDetailsElement>('sharing-tools').open=true;this.owner={id:e.broadcast_id,secret:e.publisher_token,url:e.watch_url};this.starting=false;this.ownerMessage='';
         this.status={active:true,broadcast_id:e.broadcast_id,state:e.state,viewers:e.viewers};
         const link=this.node<HTMLAnchorElement>('broadcast-link');link.href=e.watch_url;link.textContent=e.watch_url;
         this.refresh();
@@ -231,7 +232,7 @@ export class BroadcastUI{
         this.clearRecovery();this.ended=true;this.joining=false;this.message='广播已结束，已收到的文字保留在此页面。';this.refresh();ws.close();
       }else if(e.type==='warning'||e.type==='error'){
         this.clearRecovery();this.message=e.message||'广播暂时不可用。';
-        if(e.code==='viewer_limit'||e.code==='slow_viewer'){this.ended=true;this.joining=false;ws.close();}
+        if(e.code==='login_required'||e.code==='viewer_limit'||e.code==='slow_viewer'){this.ended=true;this.joining=false;ws.close();}
         this.refresh();
       }
     };
@@ -247,6 +248,7 @@ export class BroadcastUI{
   }
   exit(){
     this.clearRecovery();this.gap=false;clearTimeout(this.reconnect);const old=this.watchSocket;this.watchSocket=null;old?.close();
+    if(document.body.dataset.guest==='true'){location.replace('/');return;}
     this.watchId=this.requested=null;this.ended=this.watched=this.joining=this.reconnecting=false;this.message='';
     this.callbacks.clear();history.replaceState(null,'',location.pathname);
     if(this.status?.broadcast_id)this.ignored.add(this.status.broadcast_id);

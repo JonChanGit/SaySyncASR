@@ -32,7 +32,7 @@ def main():
     processes=[]
     try:
         for args in ([sys.executable,str(ROOT/'tests/browser_server.py')],
-                     ['node',str(ROOT/'clients/web/node_modules/vite/bin/vite.js'),'preview','--strictPort']):
+                     ['node',str(ROOT/'clients/web/node_modules/vite/bin/vite.js'),'preview','--strictPort','--outDir',os.environ.get('SAYSYNC_TEST_DIST','dist')]):
             processes.append(subprocess.Popen(args,cwd=ROOT if args[0]==sys.executable else ROOT/'clients/web',env=env,
                                               stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
         deadline=time.monotonic()+30

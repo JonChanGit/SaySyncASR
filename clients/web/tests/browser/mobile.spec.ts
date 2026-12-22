@@ -37,6 +37,7 @@ for(const width of [320,375,390,430,768,900])test(`compact source fills viewport
 test('menu and breakpoint changes preserve capture and device nodes',async({page})=>{
   await page.setViewportSize({width:390,height:844});await page.goto('/');
   let sockets=0;page.on('websocket',ws=>{if(ws.url().includes('/realtime'))sockets++;});
+  await expect(page.locator("#device")).toBeAttached();
   await page.evaluate(()=>{(window as any).originalDevice=document.querySelector('#device');});
   await page.getByRole('button',{name:'开始收音',exact:true}).click();
   await expect(page.getByRole('button',{name:'结束收音',exact:true})).toBeEnabled();

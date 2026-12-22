@@ -62,6 +62,7 @@ class Pipeline:
         self.revisions = {}
         self.events = []
         self.closed = False
+        self.policy = None
         self.models.diarizer.reset()
 
     def _new(self, signature, start, data):
@@ -140,6 +141,9 @@ class Pipeline:
             return
         overlap = len(signature) == 2
         waveforms = list(self._separate(audio, signature, final)) if overlap else [audio]
+        if self.policy and self.policy.users:
+            self._family_render(audio, waveforms, final)
+            return
         embeddings = [self.models.embedder.embed(w) if len(w) >= RATE else None for w in waveforms]
         if overlap:
             # Global matching tolerates a Sortformer slot change; never trust channel numbers.
@@ -168,6 +172,53 @@ class Pipeline:
             else:
                 for sid in ids:
                     self.revisions.pop(sid, None)
+
+    def _family_render(self, audio, waves, final):
+        from .voiceprints import phrase
+        policy = self.policy
+        overlap = len(waves) == 2
+        from .voiceprints import active_span
+        samples = [active_span(w) for w in waves]
+        embeddings = [self.models.embedder.embed(w) if len(w)>=RATE else None for w in samples]
+        matches = policy.evaluate(samples, embeddings, self.models.embedder)
+        if overlap:
+            # Do not infer a person's identity from the separator output index.
+            anonymous = self.registry.assign(embeddings) if all(e is not None for e in embeddings) else [None,None]
+        else:
+            anonymous = [self._identity(self.active[0], embeddings[0])]
+        for i, (wave, index) in enumerate(zip(waves, matches)):
+            user = policy.users[index] if index is not None else None
+            permitted = not policy.locked or (user and user["listen"])
+            controller = bool(policy.enabled and user and user["control"] and not overlap)
+            sid = f"{self.sequence}:{i}"
+            text = ""
+            if permitted or (controller and final):
+                text = self.models.asr.transcribe(np.pad(wave, (0, max(0, 4000-len(wave))))).strip()
+                # Never dispatch a partial command. Hold ambiguous prefixes until final.
+                if policy.enabled and not overlap and not final and any(
+                        cmd.startswith(phrase(text)) or phrase(text).startswith(cmd)
+                        for cmd in policy.commands):
+                    continue
+                if controller and final and policy.switch(text):
+                    text = ""
+                    self.events.append(dict(type="mode",locked=policy.locked,session_id=self.session_id))
+                if not permitted:
+                    text = ""
+            # Empty final retracts an earlier incomplete preview.
+            if text or (final and sid in self.revisions):
+                key = ("member",index) if user else ("anonymous",anonymous[i])
+                if key not in policy.labels and len(policy.labels)<4 and (user or anonymous[i] is not None):
+                    policy.labels[key] = len(policy.labels)+1
+                event = dict(type="final" if final else "partial",session_id=self.session_id,
+                    segment_id=sid,revision=self._revision(sid),start=self.start/RATE,
+                    end=(self.start+len(audio))/RATE,text=text,speaker_id=policy.labels.get(key),
+                    speaker_status="confirmed" if user else "provisional",
+                    overlap_group_id=f"overlap:{self.sequence}" if overlap else None)
+                if user and text:
+                    event["nickname"]=user["nick"]
+                self.events.append(event)
+            if final:
+                self.revisions.pop(sid,None)
 
     def _finish(self, trim=True):
         if self.active is None:
@@ -207,7 +258,11 @@ class Pipeline:
                     self.candidate = None
             else:
                 self.candidate = None
-                if absolute+len(frame)-self.last_voice >= int(self.config["silence_seconds"]*RATE):
+                pause = self.config["silence_seconds"]
+                if (self.policy and self.policy.locked and len(self.active)==1 and self.active!=(0,)
+                        and self.last_voice-self.start < RATE):
+                    pause = max(pause,1.6)
+                if absolute+len(frame)-self.last_voice >= int(pause*RATE):
                     self._finish()
             if self.active is not None:
                 end = absolute+len(frame)
@@ -241,7 +296,7 @@ class Pipeline:
         self.analysed += len(audio)
         if self.active is not None and self.analysed-self.preview_at >= int(self.config["preview_seconds"]*RATE):
             audio = self._audio()
-            if len(audio) >= RATE:
+            if len(audio) >= RATE and (not self.policy or not self.policy.users or (not self.candidate and self.last_voice-self.start >= RATE)):
                 self._render(audio, False)
                 self.preview_at = self.analysed
 
@@ -272,6 +327,7 @@ class Pipeline:
         self.input_buffer = self.pre_roll = self.context_audio = np.empty(0,dtype=np.float32)
         self.parts.clear()
         self.events.clear()
+        self.policy = None
         self.registry.clear()
         self.slot_labels.clear()
         self.unresolved.clear()

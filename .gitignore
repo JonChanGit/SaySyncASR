@@ -33,3 +33,10 @@ __pycache__/
 *.ogg
 *.opus
 *.log
+
+# Private household records and local reference packages
+*.db
+*.sqlite*
+*.npy
+*.npz
+*.[zZ][iI][pP]

@@ -29,3 +29,11 @@ class Embedder:
 class Models:
     def __init__(self):
         self.asr=ASR();self.diarizer=Diarizer();self.separator=Separator();self.embedder=Embedder()
+
+def signed_app(engine):
+    """Protocol-only fixtures model a previously authenticated household."""
+    from qwen_asr_server.app import create_app
+    from qwen_asr_server.family import Family
+    family = Family(":memory:")
+    family.user = lambda req: {"id": 1}
+    return create_app(engine, family=family)

@@ -82,8 +82,8 @@ export class MobileLayout{
     this.lastViewer=viewer;
     this.header.dataset.phase=state.phase;this.header.dataset.viewer=String(viewer);
     const title=viewer?'字幕广播':'实时转写';
-    this.node('mobile-title').textContent=!viewer&&innerWidth<=360?'转写':title;
-    this.node('mobile-title').setAttribute('aria-label',title);
+    this.node('mobile-title').textContent=document.body.dataset.locked==='true'?'已锁定':viewer?'字幕广播':innerWidth<=360?'开放':'开放转写';
+    this.node('mobile-title').setAttribute('aria-label',title+(document.body.dataset.locked==='true'?'，已锁定':'，开放转写'));
     let short:string,detail:string;
     if(viewer){short=b!.viewState.short;detail=b!.viewState.detail;}
     else{

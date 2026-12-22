@@ -14,18 +14,21 @@ ORIGIN='http://127.0.0.1:5173'
 
 def key(e):return e['type'],e['session_id'],e['segment_id'],e['revision']
 
+from local_session import session_headers
+
 async def main():
+    headers=session_headers()
     zh,en=public_samples(4)
     quiet=np.zeros(12800,dtype=np.float32)
     samples=np.concatenate([zh,quiet,en,quiet,zh+en,quiet,en[16000:21920]])
     async with AsyncExitStack() as stack:
-        control=await stack.enter_async_context(connect('ws://127.0.0.1:5173/api/v1/broadcast/control',origin=ORIGIN))
+        control=await stack.enter_async_context(connect('ws://127.0.0.1:5173/api/v1/broadcast/control',additional_headers=headers,origin=ORIGIN))
         token=secrets.token_hex(32)
         await control.send(json.dumps({'type':'create','client_token':token}))
         created=json.loads(await control.recv());assert created['type']=='broadcast_created'
         viewers=[]
         for _ in range(2):
-            ws=await stack.enter_async_context(connect('ws://127.0.0.1:5173/api/v1/broadcast/watch',origin=ORIGIN))
+            ws=await stack.enter_async_context(connect('ws://127.0.0.1:5173/api/v1/broadcast/watch',additional_headers=headers,origin=ORIGIN))
             await ws.send(json.dumps({'type':'join','broadcast_id':created['broadcast_id']}))
             assert json.loads(await ws.recv())['type']=='watch_ready'
             assert json.loads(await ws.recv())['type']=='broadcast_state'
@@ -44,7 +47,7 @@ async def main():
                     watch_events[index][k]={n:v for n,v in e.items() if n not in {'broadcast_id','sequence'}}
                 assert e['type']!='error'
         consumers=[asyncio.create_task(consume_watch(ws,i)) for i,ws in enumerate(viewers)]
-        async with connect('ws://127.0.0.1:5173/api/v1/realtime',origin=ORIGIN) as source:
+        async with connect('ws://127.0.0.1:5173/api/v1/realtime',additional_headers=headers,origin=ORIGIN) as source:
             await source.send(json.dumps({'type':'start','sample_rate':16000,'channels':1,'encoding':'pcm_s16le','language':None,
                 'client_token':token,'broadcast_id':created['broadcast_id'],'publisher_token':created['publisher_token']}))
             assert json.loads(await source.recv())['type']=='ready'

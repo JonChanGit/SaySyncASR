@@ -8,9 +8,7 @@
 
 ## HTTP与麦克风权限
 
-HTTP可用于字幕观看；麦克风仍受浏览器安全上下文要求约束，网页或服务端不能自行解除。iPhone/iPad普通浏览器使用HTTPS收音；电脑/安卓Chrome、Chromium Edge可为特定HTTP来源配置测试例外。
-
-参考：[麦克风安全上下文](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)、[Chromium测试来源例外](https://www.chromium.org/Home/chromium-security/deprecating-powerful-features-on-insecure-origins/)。
+服务端本机可使用环回地址初始化及登录。局域网登录、注册、声纹登记、收音和广播控制需使用 HTTPS。HTTP 提供证书下载和 HTTPS 入口，只有管理员允许时可免登录观看。请通过可信渠道核对证书后再安装。浏览器允许 HTTP 麦克风的实验性设置不能替代账号认证。
 
 ## iPhone/iPad HTTPS收音
 
@@ -23,10 +21,6 @@ HTTP可用于字幕观看；麦克风仍受浏览器安全上下文要求约束�
 描述文件只包含CA公钥证书，不包含私钥、VPN或设备管理设置。CA私钥保存在服务器被忽略的`runtime/tls`目录中，工具不自动安装任何系统信任。试用结束后可在手机移除描述文件。
 
 参考：[Apple安装描述文件](https://support.apple.com/en-us/102400)、[Apple手动信任证书](https://support.apple.com/en-us/102390)。
-
-## Chrome/Edge HTTP测试例外
-
-在实际收音设备的地址栏打开`chrome://flags/#unsafely-treat-insecure-origin-as-secure`（Edge使用对应`edge://flags/`入口），只添加自己的完整来源，如`http://192.0.2.10:5173`（替换地址），启用后重启浏览器。不要使用通配符。此设置不适用于iPhone/iPad浏览器。
 
 ## 配置与证书维护
 

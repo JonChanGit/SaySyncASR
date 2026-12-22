@@ -43,9 +43,14 @@ class Session:
         self.connected = True
         self.reason = "stopped"
         self.pipeline = None
+        self.policy = None
+        self.authorized = lambda: True
         self.completion = None
 
     async def send(self, data):
+        if not self.authorized():
+            self.cancelled = True
+            return
         if not self.connected:
             return
         data = self.clock.stamp(data)
@@ -84,10 +89,12 @@ class Session:
             initial = self.initial or Start.model_validate(await asyncio.wait_for(self.ws.receive_json(), 10))
             self.owner_token = initial.client_token
             self.pipeline = await self.engine.pipeline(self.id)
-            await self.send({"type": "ready", "session_id": self.id,
+            if self.policy:
+                self.pipeline.policy = self.policy
+            await self.send({"type": "ready", "locked": bool(self.policy and self.policy.locked), "session_id": self.id,
                 "sample_rate": 16000, "channels": 1, "encoding": "pcm_s16le"})
             task = asyncio.create_task(self.worker())
-            while self.connected and not task.done():
+            while self.connected and not task.done() and self.authorized() and not self.cancelled:
                 # Wake if inference fails even when the client sends no more audio.
                 receive = asyncio.create_task(self.receive_message())
                 done, _ = await asyncio.wait({receive, task}, return_when=asyncio.FIRST_COMPLETED)

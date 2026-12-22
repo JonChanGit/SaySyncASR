@@ -19,7 +19,14 @@ class BrowserEngine(FakeEngine):
     async def pipeline(self,sid):
         return Pipeline(self.models,sid,config,VAD())
 
-app = module.create_app(BrowserEngine)
+from qwen_asr_server.family import Family
+family = Family(':memory:')
+if os.environ.get('SAYSYNC_TEST_ACCOUNTS'):
+    config['web_tls_enabled']=True
+if not os.environ.get('SAYSYNC_TEST_ACCOUNTS'):
+    family.db.execute("INSERT INTO users(login,nick,admin) VALUES('demo','演示',1)")
+    family.user=lambda req: family.one("SELECT * FROM users")
+app = module.create_app(BrowserEngine,family=family)
 
 if __name__ == '__main__':
     import uvicorn

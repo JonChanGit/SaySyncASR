@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from qwen_asr_server.audio_clock import AudioClock
-from qwen_asr_server.app import create_app
+from fakes import signed_app as create_app
 from test_api import FakeEngine, ORIGIN, START, until_complete
 
 

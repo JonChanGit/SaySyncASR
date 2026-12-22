@@ -5,12 +5,15 @@ import numpy as np
 from websockets.asyncio.client import connect
 from qwen_asr_server.benchmark import public_samples
 
+from local_session import session_headers
+
 async def main():
+    headers=session_headers()
     zh,en=public_samples(4)
     quiet=np.zeros(12800,dtype=np.float32)
     samples=np.concatenate([zh,quiet,en,quiet,zh+en,quiet,en[16000:21920]])
     events=[];started=time.perf_counter();first=None
-    async with connect('ws://127.0.0.1:8000/api/v1/realtime',origin='http://127.0.0.1:5173') as ws:
+    async with connect('ws://127.0.0.1:8000/api/v1/realtime',additional_headers=headers,origin='http://127.0.0.1:5173') as ws:
         await ws.send(json.dumps({'type':'start','sample_rate':16000,'channels':1,'encoding':'pcm_s16le','language':None}))
         ready=json.loads(await ws.recv());assert ready['type']=='ready',ready.get('code')
         started=time.perf_counter()
@@ -18,7 +21,7 @@ async def main():
             nonlocal first
             async for payload in ws:
                 e=json.loads(payload)
-                row={k:v for k,v in e.items() if k not in ('text','message')}
+                row={k:v for k,v in e.items() if k not in ('text','message','nickname')}
                 if 'text' in e:
                     row['text_chars']=len(e['text'])
                     if e['text'] and first is None:first=time.perf_counter()-started

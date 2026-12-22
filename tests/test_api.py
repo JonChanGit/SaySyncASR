@@ -1,7 +1,7 @@
 import asyncio
 import numpy as np
 from fastapi.testclient import TestClient
-from qwen_asr_server.app import create_app
+from fakes import signed_app as create_app
 from qwen_asr_server.pipeline import Pipeline
 from qwen_asr_server.config import settings
 from fakes import Models,VAD

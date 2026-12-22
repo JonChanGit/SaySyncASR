@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from qwen_asr_server.app import create_app
+from fakes import signed_app as create_app
 from qwen_asr_server.broadcast import Broadcasts, Peer, public_url
 from qwen_asr_server.network import origin_allowed, server_hosts
 from qwen_asr_server.config import settings

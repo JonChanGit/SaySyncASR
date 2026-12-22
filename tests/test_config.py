@@ -1,3 +1,4 @@
+from fakes import signed_app
 from pathlib import Path
 import shutil
 import tomllib
@@ -23,7 +24,7 @@ def test_fresh_checkout_uses_relative_models_and_optional_broadcast(tmp_path,mon
     assert not (root/'config/local.toml').exists()
     for model in config.models().values():
         assert model.path==root/'.cache/models'/model.repo
-    with TestClient(app_module.create_app(FakeEngine),base_url='http://127.0.0.1') as client:
+    with TestClient(signed_app(FakeEngine),base_url='http://127.0.0.1') as client:
         assert client.get('/api/v1/health').json()['status']=='ready'
         state=client.get('/api/v1/broadcast').json()
         assert not state['active'] and 'config/local.toml' in state['configuration_error']

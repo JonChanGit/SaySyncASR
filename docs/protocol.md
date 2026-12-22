@@ -1,6 +1,6 @@
 # HTTP / WebSocket 协议 v1
 
-局域网实时麦克风，无音频文件接口。网页默认使用同源/api代理。直接调试WS时必须携带允许的本机Origin。
+局域网实时麦克风，无通用文件转写接口。网页默认使用同源/api代理。直接调试 WS 需要允许的 Origin 和有效登录会话，公开访客观看除外。
 
 ## 健康检查
 
@@ -76,3 +76,12 @@ broadcast_state含公开状态及观看人数。broadcast_ended含broadcast_id�
 绝对时间在Session事件出口、广播分发之前统一添加，源端与观看端收到相同值。partial/final均附带完整起止时间；speaker_update仅修改身份，客户端保留原绝对时间。保留start/end供排序、时间轴及旧接口使用，不改变其语义。
 
 页面按服务端时间戳自带的时区偏移显示HH:mm:ss范围，客户端不得按观看设备时区重算。跨日期时两端均带YYYY-MM-DD；悬浮信息和可访问名称提供完整日期、秒和UTC偏移，time元素datetime属性保留起点ISO值。旧服务或无有效绝对时间时显示“时间待同步”，不从设备时钟反推。左侧收音时长继续使用相对计时。
+
+## 家庭版认证与扩展
+
+- GET /api/v1/family 返回 setup、local、secure、guests、user、httpsPort、publicURL。登录后可见 locked，管理员另见 members、settings、invites。无模板向量、密码摘要或邀请凭据。
+- POST /api/v1/family/{action} 要求同源 Origin 和 X-SaySync 请求头值 1。本机回环或通过项目 HTTPS 代理访问。默认 JSON，错误 detail，成功返回 JSON。初始化、登录、注册及改密签发 HttpOnly、SameSite=Strict 会话，TLS 使用 Secure。登出及重启后失效。
+- setup、create、register 使用 login、nick、password，register 额外提供 invite。login 使用 login 与 password。logout、invite、delete_voice 传空对象。invite 成功返回一次性凭据，revoke、toggle 使用整数 id，reset 额外提供 password。profile 使用 nick，password 使用 current 和 password。
+- voice 请求为单声道 16 kHz PCM16LE 二进制，最大 2880000 字节。无文件路径、音频下载或转写功能。settings 使用 locked、guests 布尔值，open、restore 字符串，members 数组每项为 id、listen、control。
+- 三个 WebSocket 均检查来源和登录会话，只有 watch 在允许访客时可免登录。未获准返回 login_required。ready 增加 locked。mode 事件包含 session_id、locked，按音频顺序生效。无有效锁定名单时返回 voice_unavailable。broadcast_state 增加 locked，发现接口另有 guests。
+- 文本事件允许携带 nickname，访客在入队前剔除该字段。空正文 final 撤回相同片段的预览。声纹控制成功时不发送口令正文。认证失败、模型未就绪和名单无效均不能通过旧客户端绕开。

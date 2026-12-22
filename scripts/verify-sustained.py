@@ -7,7 +7,10 @@ from websockets.asyncio.client import connect
 from qwen_asr_server.benchmark import public_samples
 from qwen_asr_server.processes import health
 
+from local_session import session_headers
+
 async def main():
+    headers=session_headers()
     zh,en=public_samples(4);quiet=np.zeros(12800,dtype=np.float32)
     enrollment=np.concatenate([zh,quiet,en,quiet])
     total=300*16000
@@ -15,7 +18,7 @@ async def main():
     pid=json.loads(Path('runtime/processes.json').read_text())['server']['pid']
     proc=psutil.Process(pid);peak=0;backlog=0.;events=0;finals=0;pairs=set();speakers=set();errors=[]
     first=None;max_end_delay=0.;max_segment_age=0.
-    async with connect('ws://127.0.0.1:8000/api/v1/realtime',origin='http://127.0.0.1:5173',max_queue=64) as ws:
+    async with connect('ws://127.0.0.1:8000/api/v1/realtime',additional_headers=headers,origin='http://127.0.0.1:5173',max_queue=64) as ws:
         await ws.send(json.dumps({'type':'start','sample_rate':16000,'channels':1,'encoding':'pcm_s16le','language':None}))
         assert json.loads(await ws.recv())['type']=='ready'
         start=time.perf_counter()

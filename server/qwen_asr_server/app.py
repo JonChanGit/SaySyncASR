@@ -12,10 +12,12 @@ from .config import settings
 from .engine import Engine
 from .protocol import notice, Start
 from .broadcast import Broadcasts, Peer
+from .family import Family, routes
 from .session import Session, Sessions
 
 
-def create_app(engine_factory=Engine):
+def create_app(engine_factory=Engine, *, family=None):
+    family = family or Family()
     manager = Sessions()
     instance_id = os.environ.get("QWEN_ASR_INSTANCE_ID", uuid.uuid4().hex)
     engine = engine_factory()
@@ -30,11 +32,21 @@ def create_app(engine_factory=Engine):
         if broadcasts.room:
             broadcasts.end(broadcasts.room, 'server_stopped')
         await engine.close()
+        family.db.close()
 
     app = FastAPI(title="Qwen ASR Local", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=sorted(hosts))
     app.state.engine, app.state.sessions = engine, manager
     app.state.broadcasts = broadcasts
+    app.state.family = family
+    routes(app,family,config,hosts,manager,engine,broadcasts)
+
+    async def permitted(ws, watch=False):
+        if family.user(ws) or (watch and family.options()["guests"]):
+            return True
+        await ws.send_json(dict(type="error",code="login_required",message="请登录后继续"))
+        await ws.close(code=1008)
+        return False
 
     @app.get("/api/v1/health")
     async def health():
@@ -67,6 +79,8 @@ def create_app(engine_factory=Engine):
             await ws.send_json(notice("error", "origin_denied"))
             await ws.close(code=1008)
             return
+        if not await permitted(ws):
+            return
         if engine.status != "ready":
             await ws.send_json(notice("error", "not_ready"))
             await ws.close(code=1013)
@@ -91,6 +105,14 @@ def create_app(engine_factory=Engine):
         current = None
         try:
             current = Session(ws, engine, sid, int(config["max_backlog_seconds"]*16000), initial, broadcasts)
+            current.authorized=lambda: bool(family.user(ws))
+            if not current.authorized():
+                return
+            try:
+                current.policy=family.policy()
+            except ValueError as exc:
+                await ws.send_json(dict(type="error",code="voice_unavailable",message=str(exc)))
+                return
             manager.current = current
             broadcasts.bind(sid, initial)
             await current.run()
@@ -108,7 +130,7 @@ def create_app(engine_factory=Engine):
 
     @app.get('/api/v1/broadcast')
     async def broadcast_status():
-        return JSONResponse(broadcasts.status(), headers={'Cache-Control': 'no-store'})
+        return JSONResponse({**broadcasts.status(),'guests':family.options()['guests']}, headers={'Cache-Control': 'no-store'})
 
     async def accept_broadcast(ws):
         await ws.accept()
@@ -122,7 +144,10 @@ def create_app(engine_factory=Engine):
     async def broadcast_control(ws: WebSocket):
         if not await accept_broadcast(ws):
             return
+        if not await permitted(ws):
+            return
         peer, room = Peer(ws), None
+        peer.allowed=lambda: bool(family.user(ws))
         async def command(data):
             nonlocal room
             if room is None and data.get('type') == 'create' and set(data) == {'type', 'client_token'}:
@@ -133,7 +158,11 @@ def create_app(engine_factory=Engine):
                     if manager.active is not None and manager.current is None:
                         raise ValueError
                     try:
+                        if not peer.allowed():
+                            raise ValueError("请重新登录")
                         room = broadcasts.create(peer, token, manager.current)
+                        if manager.current and manager.current.policy:
+                            room.locked=manager.current.policy.locked
                     except ValueError as exc:
                         peer.finish({'type': 'error', 'code': 'broadcast_unavailable', 'message': str(exc)}, 1008)
             elif room is not None and data == {'type': 'end'}:
@@ -160,7 +189,11 @@ def create_app(engine_factory=Engine):
     async def broadcast_watch(ws: WebSocket):
         if not await accept_broadcast(ws):
             return
+        if not await permitted(ws, True):
+            return
         peer, room = Peer(ws), None
+        peer.guest=not bool(family.user(ws))
+        peer.allowed=lambda: family.options()["guests"] if peer.guest else bool(family.user(ws))
         try:
             data = await asyncio.wait_for(ws.receive_json(), 10)
             if not isinstance(data, dict) or set(data) != {'type', 'broadcast_id'} or data['type'] != 'join' or not isinstance(data['broadcast_id'], str) or len(data['broadcast_id']) > 128:

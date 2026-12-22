@@ -38,6 +38,8 @@ def public_url(value: str) -> str:
 class Peer:
     def __init__(self, ws: WebSocket, max_events=64, max_bytes=1024*1024):
         self.ws = ws
+        self.guest = True
+        self.allowed = lambda: True
         self.queue = asyncio.Queue(maxsize=max_events)
         self.max_bytes, self.bytes = max_bytes, 0
         self.closed = False
@@ -55,6 +57,11 @@ class Peer:
     def offer(self, event):
         if self.closed:
             return False
+        if not self.allowed():
+            self.finish(dict(type="error",code="login_required",message="请重新登录"),1008)
+            return False
+        if self.guest and "nickname" in event:
+            event = {k:v for k,v in event.items() if k != "nickname"}
         data = json.dumps(event, ensure_ascii=False)
         size = len(data.encode('utf-8'))
         if self.queue.full() or self.bytes + size > self.max_bytes:
@@ -124,6 +131,7 @@ class Room:
     source: str | None = None
     phase: str = 'waiting'
     sequence: int = 0
+    locked: bool = False
     viewers: set = field(default_factory=set)
 
 
@@ -138,7 +146,7 @@ class Broadcasts:
     def status(self):
         r = self.room
         return {'active': r is not None, 'broadcast_id': r.id if r else None,
-                'state': r.phase if r else 'ended', 'viewers': len(r.viewers) if r else 0,
+                'locked': r.locked if r else False, 'state': r.phase if r else 'ended', 'viewers': len(r.viewers) if r else 0,
                 'configuration_error': self.config_error}
 
     def create(self, peer, owner_token, current):
@@ -174,7 +182,7 @@ class Broadcasts:
     def source_done(self, sid):
         r = self.room
         if r and r.source == sid:
-            r.source, r.phase = None, 'waiting'
+            r.source, r.phase, r.locked = None, 'waiting', False
             self.state_changed()
 
     def state_changed(self):
@@ -187,6 +195,10 @@ class Broadcasts:
 
     def publish(self, sid, event):
         r = self.room
+        if r and r.source == sid and event.get("type") in ("ready","mode"):
+            r.locked=event.get("locked",False)
+            self.state_changed()
+            return
         if not r or r.source != sid or event.get('type') not in {'partial', 'final', 'speaker_update', 'warning', 'error'}:
             return
         r.sequence += 1

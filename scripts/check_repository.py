@@ -23,7 +23,7 @@ TEXT_RULES = {
 }
 IPV4 = re.compile(r'(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])')
 DOCUMENTATION = tuple(ipaddress.ip_network(n) for n in ('192.0.2.0/24','198.51.100.0/24','203.0.113.0/24'))
-PRIVATE_SUFFIXES = {'.key','.pem','.p12','.pfx','.safetensors','.pt','.pth','.ckpt','.onnx','.bin','.wav','.mp3','.m4a','.flac','.ogg','.opus','.log','.bundle'}
+PRIVATE_SUFFIXES = {'.key','.pem','.p12','.pfx','.safetensors','.pt','.pth','.ckpt','.onnx','.bin','.wav','.mp3','.m4a','.flac','.ogg','.opus','.log','.bundle','.sqlite','.sqlite3','.db','.npy','.npz'}
 
 
 def protected_path(name: str) -> bool:
